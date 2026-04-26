@@ -60,6 +60,7 @@ using ScreenMenuSettingsBase = BasicScreenMenu<
 #if HAS_CHAMBER_FILTRATION_API()
     MI_CHAMBER_FILTRATION,
 #endif
+    MI_ADVANCED_SETTINGS,
     MI_LANG_AND_TIME,
     MI_PRINTER_FUNCTIONS,
     MI_HARDWARE,
