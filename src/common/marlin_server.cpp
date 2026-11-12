@@ -1111,13 +1111,8 @@ static bool pre_finalize_print([[maybe_unused]] bool finished) {
     prusa_toolchanger.persist_last_picked_tool(PhysicalToolIndex::currently_selected(), true);
 #endif
 
-#if HAS_CHAMBER_VENTS()
-    buddy::chamber().close_vents_after_print();
-#endif
-
 #if HAS_INDX()
-    // Docking (also the one after the vent lever sequence) leaves the head in front of the docks,
-    // where it blocks the Connect camera's view of the print
+    // Docking leaves the head in front of the docks, where it blocks the Connect camera's view of the print
     park_head(false);
 #endif
 
