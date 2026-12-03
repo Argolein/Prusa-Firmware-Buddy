@@ -26,7 +26,9 @@ top of stock Prusa firmware, and where to continue. Per-feature design records l
 | `v6.9.1` | Stock Prusa release (upstream, untouched; exactly `refs/tags/v6.9.1`) |
 | `v6.9.1-Argo-stable` | Argo features on top of `v6.9.1` (previous working branch) |
 | `v8.0.1` | Stock Prusa release (upstream, untouched; exactly `refs/tags/v8.0.1`) |
-| `v8.0.1-Argo-stable` | **Current working branch** — Argo features rebased onto `v8.0.1` |
+| `v8.0.1-Argo-stable` | Argo features on top of `v8.0.1` (previous working branch) |
+| `v9.1.0` | Stock Prusa release (upstream, untouched; exactly `refs/tags/v9.1.0`) |
+| `v9.1.0-Argo-stable` | **Current working branch** — Argo features rebased onto `v9.1.0` |
 
 The `*-Argo-stable` branches carry the same set of personal features, re-based onto each new
 stock Prusa release.
@@ -157,6 +159,39 @@ stock Prusa release.
 > adapted commits above; both `coreone` and `coreone_indx` (the 8-tool INDX firmware —
 > `EXTRUDERS 9`, 8 + NoTool) pass the Docker build with `-Werror`.
 
+> **8.0.1 → 9.1.0 note (INDX-only release):** `v9.1.0` is **not** a descendant of `v8.0.1`;
+> they share the merge base `3b2ef06e8` and 9.1.0 carries 361 upstream commits past it. Prusa
+> released 9.1.0 only for the INDX printers (CORE One INDX, CORE One+ INDX, CORE One L+ INDX).
+> 99 of the 101 Argo commits were replayed with `git rebase --onto`; two were dropped:
+>
+> - the 8.0.1 repair commit (`786d25c0f`). All six of its fixes still apply unchanged at 9.1.0
+>   (the APIs they touch did not move), so they were re-checked one by one and carried into the
+>   fresh repair commit.
+> - **`0d9f8de92` INDX empty-head autoload — superseded upstream.** Prusa 9.1.0 (PD-27370)
+>   watches the side sensors of all enabled tools and injects `M1701 P T<n>` (`P` = `T` is a
+>   tool, no tool mapping — the same as our `P1`), picks the tool, loads and docks it again. It
+>   also skips an empty slot, stops when the filament is pulled back out, warns "Tool Change
+>   Failed" and frees X/Y when the pickup fails, and clears the autoload flag on every exit.
+>   One difference: Prusa asks for the filament type after the filament is in the gears; ours
+>   asked before the head moved. The design note stays, marked superseded.
+>
+> Replay conflicts: the Advanced Settings entry went back into Prusa's reorganised Settings
+> list (crash detection moved to the new **Printer Functions** menu); "keep the vents after a
+> print" again removes `close_vents_after_print()` and keeps Prusa's new end-of-print head park
+> (it clears the Connect camera view). Checked by reading, though git merged them cleanly:
+> Prusa's mid-print filtration latch (`8b57ea325`) works together with our printing-only gate;
+> Prusa's INDX accelerometer axis fix (`4338fd641`, `7aca8ece5`) reaches our phase stepping
+> code through Prusa's own capture path, so our calibrations measured before 9.1.0 used the
+> wrong axes and must be run again; our wiper purge before the tool offset wizard runs through
+> `nozzle_cleaner::load_and_execute`, which now counts into the nozzle cleaner fill; the
+> printer palette (`menu_item_color.cpp`) and the PrusaLink web bundle are unchanged; `M975`,
+> `M976` and `M1989` are still free upstream.
+>
+> **Build:** new image `prusa-buddy-build:gcc13-v9` (same Dockerfile; 9.1.0 pins a newer
+> ESP8266 SDK and AC controller firmware, so the 8.0.1 image cannot configure the build). `git range-diff`
+> shows only the adaptations above; `coreone_indx` passes the Docker build with `-Werror`
+> (`9.1.0+17483`), and the phase stepping and nhttp unit tests pass.
+
 ---
 
 ## Rebase workflow (read before rebasing onto a new Prusa release)
@@ -203,7 +238,7 @@ base** (the correct fix may differ). Do not blindly replay it.
 ## Build
 
 See [`Firmware-Build-Instructions-Docker.md`](Firmware-Build-Instructions-Docker.md). Builds
-run in the `prusa-buddy-build:gcc13-v8` Docker image (built from the 8.0.1
+run in the `prusa-buddy-build:gcc13-v9` Docker image (built from the 9.1.0
 `utils/holly/Dockerfile`, `--platform linux/amd64`: 8.0.1 builds the ESP Wi-Fi SDKs, whose
 compilers exist only for x86-64 Linux) to match Prusa's toolchain. From a worktree, also mount
 the main repo's `.git` read-only at its own path so the build's `git show` works.
@@ -225,11 +260,11 @@ the main repo's `.git` read-only at its own path so the build's `git show` works
 
 ---
 
-## Feature log (Argo additions on top of stock `v6.9.1`)
+## Feature log (Argo additions on top of stock `v9.1.0`)
 
-Oldest → newest. These hashes are from `v6.9.1-Argo-stable` and change on every rebase; obtain
-the current range with
-`git log --oneline refs/tags/v6.9.1..refs/heads/v6.9.1-Argo-stable`. The `custom current` commit (custom X/Y
+Oldest → newest. These hashes are from `v8.0.1-Argo-stable` unless noted and change on every
+rebase; obtain the current range with
+`git log --oneline refs/tags/v9.1.0..refs/heads/v9.1.0-Argo-stable`. The `custom current` commit (custom X/Y
 motor-current + homing StallGuard-sensitivity editing) was **dropped** at the 6.6.2 rebase.
 
 | Area | Feature | Commit(s) | Notes |
@@ -256,11 +291,11 @@ motor-current + homing StallGuard-sensitivity editing) was **dropped** at the 6.
 | Filament | **Single-tool collapse** (a single-enabled-tool machine resolves EVERY G-code tool to its one tool + skips the tool-count/wrong-filament preview blocks, so a multi-filament G-code prints mono-color instead of the "Not enough tools" abort) | `314d0575f` | `get_virtual_tool_from_command` → `single_enabled_tool()` (`gcode.cpp`) + suppress fatal `not_enough_tools` (`gcode_compatibility.cpp`) + skip wrong-filament screen (`marlin_print_preview.cpp::stateFromFilamentType`); all gated on `single_enabled_tool()`; needed because `ToolMapper` is a strict bijection (can't collapse many→one); **needs a real print to validate**; same design doc |
 | Filament | **TPU-safe INDX tool lock** (lock/unlock E moves run at 10 mm/s when the tool holds a flexible filament) | `1322a4b61` | On INDX the E motor drives the head clamp, so a park pulls 12.5 mm and a pickup pushes 12.3 mm of filament at 35–40 mm/s — 4× Prusa's own flexible ramming feedrate. `e_lock_feedrate()` in `toolchanger_indx.cpp` picks `E_FLEXIBLE_LOCK_FEEDRATE` per tool via `FilamentType::for_tool_heuristic().parameters().is_flexible`; non-flexible tool changes are unchanged. Distances untouched — they are clamp travel, and the release point is not recorded anywhere (no lock sensor, only induction nozzle-presence). |
 | Network | PrusaLink dashboard polling hardening | `b1242bec9` | protects Prusa Connect by reducing and serializing status polling |
-| Filament | **INDX empty-head autoload** (inserting filament into a slot while no tool is on the head starts the regular load for that slot: type prompt first, then pick up, load, dock) | `0d9f8de92` | Stock INDX docks the tool after every print/load, which unbinds the logical sensors, so autoload only worked with a tool picked. `check_empty_head_autoload` in `filament_sensors_handler.cpp` injects `M1701 P1 T<slot>`; `M1701` (`M1700_1_parse.cpp`) hands an empty head to `M701_load`. New `P1` = printer tool (skips tool mapping, still active on the Finished screen). Needs "Filament Autoloading" on; design: [`docs/planning/indx-empty-head-autoload.md`](docs/planning/indx-empty-head-autoload.md) |
+| Filament | ~~**INDX empty-head autoload**~~ — **superseded upstream at 9.1.0, dropped** (inserting filament into a slot while no tool is on the head starts the regular load for that slot: type prompt first, then pick up, load, dock) | `0d9f8de92` (on `v8.0.1-Argo-stable` only) | Prusa 9.1.0 ships the same (PD-27370): side sensors of all enabled tools trigger `M1701 P T<n>`; Prusa's flow picks the tool and pulls the filament into the gears before it asks for the type. See the 8.0.1 → 9.1.0 note. Old notes: stock INDX docks the tool after every print/load, which unbinds the logical sensors, so autoload only worked with a tool picked. `check_empty_head_autoload` in `filament_sensors_handler.cpp` injects `M1701 P1 T<slot>`; `M1701` (`M1700_1_parse.cpp`) hands an empty head to `M701_load`. New `P1` = printer tool (skips tool mapping, still active on the Finished screen). Needs "Filament Autoloading" on; design (marked superseded): [`docs/planning/indx-empty-head-autoload.md`](docs/planning/indx-empty-head-autoload.md) |
 | Chamber | **Keep the chamber vents as they are after a print** (no end-of-print vent close) | `77dab6229` | Reverts upstream `7190ab828` (BFW-9080, `Chamber::close_vents_after_print()`), which on INDX homed, picked T4 for the vent lever and parked it again after every PLA/PETG print. The next print's `manage_ventilation_state()` still opens/closes as its filament needs; **needs a real print to validate**; design: [`docs/planning/keep-chamber-vents-after-print.md`](docs/planning/keep-chamber-vents-after-print.md) |
 | Calibration | **Wiper clean before the tool offset wizard** (Calibrations & Tests → Tool offsets: each tool is cleaned on the nozzle cleaner before its XY scan, like at print start) | — | Only once the nozzle cleaner calibration has passed (`can_auto_clean()` in `tool_offset_calibration.cpp`): the first-run selftest calibrates tool offsets before the cleaner, whose `G750` moves are relative to the calibrated origin, so that run keeps Prusa's "Make sure all the nozzles are clean" prompt. Re-runs skip the prompt and do eject blob → purge (only tools with filament loaded) → cool down → deep clean per tool; adds a few minutes per tool; **needs a real wizard run to validate** |
 | Calibration | **Speed-aware phase stepping calibration (INDX)** (built to measure the X/Y motor correction at several speeds and shift it with motor speed; the speed sweep is parked since 2026-11-24, and what runs is the verification of each harmonic, which falls back to zero when a correction does not help) | `2396ef314`, `04bad5639`, `e154266bc`, `9d550d703`, `98982486e`, `5d5a66e32`, `abd5733b9`, `2f86c819e`, `1d0e291f6`, `b8bb358d5`, `385b3e507`, `67a8e954a`; tests `f909ad6f9`, `6fa671794`, `ab961310a` | Wizard ≈ 4–5 min: stock tuning → verification ×2 per harmonic (keep if residual < 0.7); the speed sweep (phase at 3 alias-free speeds ×2, slope fit + self-gate) is parked, not called (`calibration_verify.*`, `calibration_speed.*`, `speed_model*.*`); runtime int8 table per modelled harmonic, ISR ≈ 38–42 cycles counted; record file `/system/phase_step_{x,y}_speed` v2 (stock files unchanged); `M975 S0\|S1` model off/on, `M976` 1-minute check; PrusaLink `GET /api/v1/phase-stepping` + `/phase-stepping.html`; sound-test and check G-code in `doc/`; user doc [`doc/phase-stepping-speed-model.md`](doc/phase-stepping-speed-model.md); design: [`docs/planning/phase-stepping-speed-aware-calibration.md`](docs/planning/phase-stepping-speed-aware-calibration.md); two calibrations on the printer 2026-11-24: no speed model passed its gate, so the wizard no longer runs the speed sweep (≈ 4–5 min instead of ≈ 10); verification stays, model code parked |
-| — | **Rebase repair (drop on next rebase)** | `786d25c0f` | 8.0.1-specific API/build fixes (re-derived; the 6.9.x repair was dropped); see "Rebase workflow" |
+| — | **Rebase repair (drop on next rebase)** | `542e3e537` (on `v9.1.0-Argo-stable`) | 9.1.0-specific API/build fixes (the six 8.0.1 fixes, each re-checked and still needed); see "Rebase workflow" |
 
 ---
 
@@ -270,6 +305,8 @@ motor-current + homing StallGuard-sensitivity editing) was **dropped** at the 6.
   two calibrations on the printer the same day: verification kept 7 of 8 harmonics, no speed
   model passed its gate (logged slopes all under 2 σ), so the wizard no longer runs the speed
   sweep. The model code stays parked for a sensor that can measure higher speeds.
+  Both calibrations ran before Prusa 9.1.0 fixed the INDX accelerometer axes, so they measured
+  along the wrong directions; the parked speed sweep may deserve one more try on 9.1.0.
 - **Prusa Link web modernization** — [`PLANS-Web.md`](PLANS-Web.md): Bed Mesh API + viewer
   **done** (`801f77f55`, `37f11dacb`); G-code console etc. still open. The Filament Color
   Manager's `GET/PUT /api/v1/filament` endpoints

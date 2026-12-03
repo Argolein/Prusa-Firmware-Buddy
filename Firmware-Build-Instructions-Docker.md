@@ -8,7 +8,7 @@ cd /Users/ArgoMac/GitHub-Development/Prusa-Firmware-Buddy
 # for x86-64 Linux: build and run it as linux/amd64 on Apple Silicon.
 docker build --platform linux/amd64 \
   -f utils/holly/Dockerfile \
-  -t prusa-buddy-build:gcc13-v8 .
+  -t prusa-buddy-build:gcc13-v9 .
 
 mkdir -p build/products-docker-gcc13-coreone
 
@@ -21,7 +21,7 @@ mkdir -p build/products-docker-gcc13-coreone
 docker run --rm --platform linux/amd64 \
   -v "$PWD":/host:ro \
   -v "$PWD/build/products-docker-gcc13-coreone":/out \
-  prusa-buddy-build:gcc13-v8 \
+  prusa-buddy-build:gcc13-v9 \
   bash -lc '
 set -euo pipefail
 

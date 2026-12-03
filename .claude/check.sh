@@ -43,7 +43,7 @@ if [ "$run_unit$run_nhttp$run_fw" != "000" ]; then
     -v "$git_common":"$git_named":ro \
     -v "$PWD/build/products-docker-gcc13-coreone_indx":/out \
     -v "argo-gate-$(printf %s "$PWD" | shasum | cut -c1-12)":/cache \
-    prusa-buddy-build:gcc13-v8 \
+    prusa-buddy-build:gcc13-v9 \
     bash -lc '
 set -euo pipefail
 git config --global --add safe.directory "*"
