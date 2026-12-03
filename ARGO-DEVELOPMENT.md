@@ -185,7 +185,10 @@ stock Prusa release.
 > wrong axes and must be run again; our wiper purge before the tool offset wizard runs through
 > `nozzle_cleaner::load_and_execute`, which now counts into the nozzle cleaner fill; the
 > printer palette (`menu_item_color.cpp`) and the PrusaLink web bundle are unchanged; `M975`,
-> `M976` and `M1989` are still free upstream.
+> `M976` and `M1989` are still free upstream. Prusa's changes in all 33 files both sides touch were
+> read against our hunks: none bypasses an Argo hook (tool lookups still pass the single-tool
+> collapse, every INDX lock/unlock E move still uses `e_lock_feedrate()`, `M1977`'s new
+> unattended mode only answers dialogs, the `G28` XY-refine rework sits after our Z-align).
 >
 > **Build:** new image `prusa-buddy-build:gcc13-v9` (same Dockerfile; 9.1.0 pins a newer
 > ESP8266 SDK and AC controller firmware, so the 8.0.1 image cannot configure the build). `git range-diff`

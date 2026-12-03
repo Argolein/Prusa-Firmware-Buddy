@@ -19,8 +19,8 @@ Prusa now ships itself.
 - Create `v9.1.0` directly at the tag without modifying the stock tree.
 - Replay the Argo commits with `git rebase --onto`, dropping the 8.0.1 repair
   commit and re-deriving its fixes against 9.1.0.
-- INDX empty-head autoload (Owner, 2026-12-03: "we may not need our own
-  implementation anymore"): dropped, Prusa 9.1.0 ships the same (PD-27370).
+- INDX empty-head autoload: dropped (agent's call, 2026-12-03, left to it by
+  Owner), because Prusa 9.1.0 ships the same feature (PD-27370).
 - Build `coreone_indx` in Docker with `-Werror` (new image
   `prusa-buddy-build:gcc13-v9`, `linux/amd64`).
 
