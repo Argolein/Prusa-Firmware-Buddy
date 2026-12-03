@@ -45,9 +45,12 @@ Prusa now ships itself.
   and adds the empty-slot skip, the pull-out stop and the tool-change failure
   warning. It asks for the filament type after the filament reaches the gears,
   not before the head moves.
-- **Unfinished-selftest warning switch not carried.** `36cff3db6` sits only on
-  `worktree-selftest-warning-dont-ask` (on top of `v6.9.1-Argo-stable`), was
-  never built and was not on `v8.0.1-Argo-stable`.
+- **Unfinished-selftest warning switch ported after the rebase** (Owner picked it,
+  2026-12-03). `36cff3db6` sat only on `worktree-selftest-warning-dont-ask` and
+  was never built; on 9.1.0 its item lives in Printer Functions.
+- **Cleanup** (Owner picked it, 2026-12-03): the v8.0.1 worktree, the
+  `gcc13-v8` image and its gate cache are gone; the `v8.0.1-Argo-stable` branch
+  and the 8.0.1 firmware file stay as the way back.
 
 ## Handoff
 
@@ -56,8 +59,9 @@ Prusa now ships itself.
   99 Argo commits replayed, the INDX empty-head autoload dropped for Prusa's,
   fresh repair commit `542e3e537`. Details: the 8.0.1 → 9.1.0 note in
   [`ARGO-DEVELOPMENT.md`](ARGO-DEVELOPMENT.md).
-- Firmware file: `firmware/COREONE_INDX_v9.1.0-Argo-542e3e537.bbf` (main checkout,
-  not in git; screen version `9.1.0+17483`). Way back:
+- Firmware file: `firmware/COREONE_INDX_v9.1.0-Argo-aac8e9bb7.bbf` (main checkout,
+  not in git; screen version `9.1.0+17487`; includes the selftest-warning switch).
+  The earlier `...-542e3e537.bbf` is the same without the switch. Way back:
   `firmware/COREONE_INDX_v8.0.1-Argo-8b6146c17.bbf`.
 - After flashing, run the **Input Shaper Calibration** and the **Phase Stepping
   Calibration** again: Prusa 9.1.0 fixed the INDX accelerometer axes, so the
@@ -65,7 +69,10 @@ Prusa now ships itself.
 - To check on the printer: autoload into a docked tool (now Prusa's flow: the
   type prompt comes after the filament reaches the gears), the Advanced Settings
   entry in the reorganised Settings menu, vents left open after a PLA print,
-  the wiper clean before the tool offset wizard.
+  the wiper clean before the tool offset wizard, the NEVER button on the
+  unfinished-selftest prompt and Printer Functions → Selftest Warning.
+- Phase stepping speed-sweep retry: planned, not run, in the design note's
+  section "Retry on 9.1.0".
 - Still open from the 8.0.1 migration: Z-align on the first home, the Z endstop
   wizard and PrusaLink tool colors.
 - Printer PrusaLink: `http://192.168.178.102` (Safari holds the login).

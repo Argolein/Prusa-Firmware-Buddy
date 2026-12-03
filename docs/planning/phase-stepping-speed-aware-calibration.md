@@ -377,6 +377,32 @@ Run 15:31–15:41; the four speed sweeps took 306 s of it.
 - Conclusion: with the head accelerometer (1600 Hz, up to about 3 rev/s) this printer gives
   the speed model nothing it can use; the sweep costs about 5 minutes per calibration.
 
+### Retry on 9.1.0 (planned 2026-12-03, not run)
+
+Both calibrations above ran on 8.0.1, where the firmware read the INDX head accelerometer as
+if it were mounted like a Nextruder's. Prusa 9.1.0 fixes that (`4338fd641` axis orientation,
+`7aca8ece5` motor coordinates from printer coordinates), and our calibration reads samples
+through Prusa's capture path, so it gets the fix without a change of ours. The X repeat spread
+of 1.1–2.2 rad, cause unknown above, may come from the wrong axes. One retry decides whether
+the sweep comes back.
+
+1. Flash the normal `v9.1.0-Argo-stable` firmware. Run **Input Shaper Calibration**, then
+   **Phase Stepping Calibration** (tune and verify only, about 4–5 min). Save
+   `GET /api/v1/phase-stepping` as `phase-stepping-data/<date>-calibration-3.json`. Compare
+   the verification ratios with the tables above; X ratios clearly better than 0.19–0.44
+   support the axis explanation.
+2. Build a one-off test firmware on a throwaway branch: restore the five-line
+   `calibrate_speed_model()` call in `calibrate_axis_body()` (the code hunk of "phstep: Skip
+   the speed sweep in the calibration wizard"). Flash it, start the UDP syslog
+   (`M334 <mac> 8514 13514`, as above), run the wizard (about 10 min), save the dump and the
+   log next to the earlier ones. Switch the log off with `firmware/syslog-off.gcode`.
+3. Judge with the same table: slope against 2 σ and against the repeat spread, per motor and
+   harmonic, and the `top ratio` lines.
+4. Decide with Owner. If the X repeat spread falls well under 1 rad and at least one model
+   passes its self-gate, bring the sweep back into the wizard as a commit and continue with
+   Phase 4 (by ear). Otherwise the sweep stays parked for good, and Owner decides whether
+   the parked model code is deleted. Either way, flash the normal firmware again afterwards.
+
 ## Answers (Owner, 2026-11-24)
 
 1. A calibration of ≈ 8–12 min instead of ≈ 3 is acceptable.
