@@ -4,15 +4,19 @@
 # the host lacks the unit-test dependencies. A named volume keeps the build
 # folders between runs (one volume per checkout, so parallel worktrees do not
 # share one), so a run rebuilds only what changed.
+# CHECK_ALL=1 runs every check regardless of what changed, e.g. after a rebase
+# onto a new Prusa release, when the tree is clean but nothing has been built.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 . "$HOME/.claude/scripts/gate/scope.sh"
 scope_init
-scope_skip_if_unchanged
+check_all=0
+[ "${CHECK_ALL:-0}" != 1 ] || check_all=1
+[ "$check_all" = 1 ] || scope_skip_if_unchanged
 
-run_unit=0
-run_nhttp=0
-run_fw=0
+run_unit=$check_all
+run_nhttp=$check_all
+run_fw=$check_all
 if scope_changed 'lib/Marlin/Marlin/src/feature/phase_stepping/*' 'tests/unit/lib/Marlin/phase_stepping/*' 'tests/stubs/Marlin/src/feature/phase_stepping/*'; then
   run_unit=1
 fi
