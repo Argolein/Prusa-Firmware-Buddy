@@ -11,6 +11,7 @@
 #include <option/has_indx.h>
 #include <option/has_emergency_stop.h>
 #include <option/has_auto_retract.h>
+#include <option/has_selftest.h>
 
 #include <option/has_crash_detection.h>
 #if HAS_CRASH_DETECTION()
@@ -57,6 +58,9 @@ using ScreenMenuPrinterFunctions_ = BasicScreenMenu<
 
     // Various checks
     MI_GCODE_CHECKS,
+#if HAS_SELFTEST()
+    MI_SELFTEST_WARNING,
+#endif
     MI_GCODE_VERIFY,
     MI_FAN_CHECK,
 

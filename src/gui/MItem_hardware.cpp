@@ -12,6 +12,7 @@
 #include <common/printer_model_data.hpp>
 #include <common/extended_printer_type.hpp>
 #include <option/has_print_fan_type.h>
+#include <option/has_selftest.h>
 
 #if HAS_CHAMBER_VENTS()
     #include <feature/chamber/chamber_enums.hpp>
@@ -36,6 +37,15 @@ MI_HARDWARE_CHECK::MI_HARDWARE_CHECK(HWCheckType check_type)
 void MI_HARDWARE_CHECK::OnChange([[maybe_unused]] size_t old_index) {
     config_store().visit_hw_check(check_type, [set = static_cast<HWCheckSeverity>(this->current_item())](auto &item) { item.set(set); });
 }
+
+#if HAS_SELFTEST()
+MI_SELFTEST_WARNING::MI_SELFTEST_WARNING()
+    : WI_ICON_SWITCH_OFF_ON_t(config_store().selftest_warning.get(), _(label), nullptr, is_enabled_t::yes, is_hidden_t::no) {}
+
+void MI_SELFTEST_WARNING::OnChange([[maybe_unused]] size_t old_index) {
+    config_store().selftest_warning.set(value());
+}
+#endif
 
 #if HAS_SIDE_FSENSOR_REMAP()
 // MI_SIDE_FSENSOR_REMAP
