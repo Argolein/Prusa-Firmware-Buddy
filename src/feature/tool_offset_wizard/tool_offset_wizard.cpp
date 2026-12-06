@@ -15,6 +15,7 @@
 #include <Marlin/src/module/temperature.h>
 #include <mapi/parking.hpp>
 #include <option/has_indx.h>
+#include <option/has_nozzle_cleaner.h>
 #include <selftest/selftest_invocation.hpp>
 #include <test_result.hpp>
 #include <tool_index.hpp>
@@ -40,6 +41,10 @@ namespace {
     /// Nozzles are considered safe to touch below this temperature [degC]
     constexpr float safe_to_touch_temp = 50;
 
+#endif
+#if HAS_NOZZLE_CLEANER()
+    /// Bed height while the user inspects a nozzle: low enough to see and reach it from the front [mm]
+    constexpr float inspect_nozzle_z = 150;
 #endif
 
     class Wizard {
@@ -217,12 +222,32 @@ namespace {
                                               gcode_exceptions().throw_at(&abort_handler);
                                           }
                                       } };
-            const auto progress_cb = [this](const tool_offset_calibration::ProgressReport &p) -> bool {
-                fsm_change(PhaseToolOffsetsCalibration::calibrating,
-                    fsm::serialize_data(ProgressData::from(p.step, p.total_steps, p.tool.to_raw())));
+            fsm::PhaseData progress_data {};
+            const auto progress_cb = [this, &progress_data](const tool_offset_calibration::ProgressReport &p) -> bool {
+                progress_data = fsm::serialize_data(ProgressData::from(p.step, p.total_steps, p.tool.to_raw()));
+                fsm_change(PhaseToolOffsetsCalibration::calibrating, progress_data);
                 return true;
             };
-            if (!tool_offset_calibration::run(0, 1, tool_offset_calibration::Context::Calibration, progress_cb)) {
+#if HAS_NOZZLE_CLEANER()
+            // The wiper cannot prove a nozzle is clean, so the user checks each one right before
+            // its scan. The nozzle stays at its wiping temperature, which keeps residue soft.
+            const auto inspect_nozzle_cb = [this, &abort_handler, &progress_data](PhysicalToolIndex tool) -> bool {
+                mapi::park(mapi::ParkingPosition::from_xyz_pos({ { { X_BED_SIZE / 2.0f, Y_BED_SIZE / 2.0f, inspect_nozzle_z } } }));
+                if (gcode_exceptions().is_unwinding()) {
+                    return false;
+                }
+                fsm_change(PhaseToolOffsetsCalibration::inspect_nozzle, fsm::serialize_data(tool));
+                if (wait_for_response(PhaseToolOffsetsCalibration::inspect_nozzle) == Response::Abort) {
+                    gcode_exceptions().throw_at(&abort_handler);
+                    return false;
+                }
+                fsm_change(PhaseToolOffsetsCalibration::calibrating, progress_data);
+                return true;
+            };
+#else
+            const tool_offset_calibration::InspectNozzleCallback inspect_nozzle_cb;
+#endif
+            if (!tool_offset_calibration::run(0, 1, tool_offset_calibration::Context::Calibration, progress_cb, inspect_nozzle_cb)) {
                 return gcode_exceptions().is_unwinding() ? Result::aborted_during_calib : Result::failed;
             }
 

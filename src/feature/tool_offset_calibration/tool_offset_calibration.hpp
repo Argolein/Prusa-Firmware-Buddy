@@ -43,6 +43,12 @@ struct ProgressReport {
 /// the calibration (run() will then return false without touching the remaining tools).
 using ProgressCallback = std::function<bool(const ProgressReport &)>;
 
+/// Optional callback invoked after a tool has been wiped on the nozzle cleaner, before its
+/// XY scan, so the caller can have the user inspect and clean the nozzle. It runs on the marlin
+/// thread and may block. Return `false` to abort the calibration. Never called on printers
+/// without a nozzle cleaner.
+using InspectNozzleCallback = std::function<bool(PhysicalToolIndex)>;
+
 /// Run the full tool offset calibration sequence:
 /// 1. Z-offset calibration: probe a line with first tool at reference positions, interpolate other tools
 /// 2. XY-offset calibration: for each tool, move to a location of tool_offset board, execute calibration moves, return
@@ -50,8 +56,9 @@ using ProgressCallback = std::function<bool(const ProgressReport &)>;
 /// @param probe_count number of Z probe repetitions per point to average
 /// @param context see Context
 /// @param progress_cb optional progress reporter (called once per tool)
+/// @param inspect_nozzle_cb optional nozzle inspection (see InspectNozzleCallback)
 /// @return true if calibration was successful
-bool run(uint8_t r_param, uint8_t probe_count, Context context = Context::Print, const ProgressCallback &progress_cb = {});
+bool run(uint8_t r_param, uint8_t probe_count, Context context = Context::Print, const ProgressCallback &progress_cb = {}, const InspectNozzleCallback &inspect_nozzle_cb = {});
 
 /// Run XY offset calibration for a single tool, without touching Z offset or other tools.
 /// Does not prompt the user; on failure the tool's offset is left as it was.

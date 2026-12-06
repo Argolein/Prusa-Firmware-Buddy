@@ -9,6 +9,7 @@
 #include <guiconfig/wizard_config.hpp>
 #include <i18n.h>
 #include <img_resources.hpp>
+#include <option/has_nozzle_cleaner.h>
 #include <standard_frame/frame_extensions/with_footer.hpp>
 #include <standard_frame/frame_progress_prompt.hpp>
 #include <standard_frame/frame_prompt.hpp>
@@ -98,6 +99,27 @@ private:
     StringViewUtf8Parameters<8> params_;
 };
 
+#if HAS_NOZZLE_CLEANER()
+// %u placeholder is filled with the 1-based tool to inspect.
+constexpr auto txt_inspect_nozzle = N_("Inspect the nozzle of tool %u and clean off any residue. Careful, the nozzle is hot. Press Continue when done.");
+
+/// Inspection prompt naming the tool, with its nozzle temperature in the footer
+class FrameInspectNozzle : public WithFooter<FramePrompt, { footer::Item::nozzle }> {
+public:
+    FrameInspectNozzle(window_frame_t *parent, FSMAndPhase fsm_phase)
+        : WithFooter(parent, fsm_phase, _(txt_title), string_view_utf8::MakeNULLSTR()) {}
+
+    void update(fsm::PhaseData data) {
+        const auto tool = fsm::deserialize_data<PhysicalToolIndex>(data);
+        info.SetText(_(txt_inspect_nozzle).formatted(params_, static_cast<unsigned>(tool.to_raw() + 1)));
+        info.Invalidate();
+    }
+
+private:
+    StringViewUtf8Parameters<8> params_;
+};
+#endif
+
 #if HAS_TOOL_OFFSET_NOZZLE_CLEANING_WIZARD()
 /// Cleaning prompt with all nozzle temperatures in the footer, so the user can
 /// track the heat-up/cool-down they control with the Heatup/Cooldown buttons.
@@ -117,6 +139,9 @@ using Frames = FrameDefinitionList<ScreenToolOffsetWizard::FrameStorage,
     FrameDefinition<PhaseToolOffsetsCalibration::picking_tool, FrameWait, txt_picking_tool>,
     FrameDefinition<PhaseToolOffsetsCalibration::pickup_failed, FrameQRPrompt, PhaseToolOffsetsCalibration::pickup_failed, tool_offsets_calibration_phase_error_code_mapper>,
     FrameDefinition<PhaseToolOffsetsCalibration::calibrating, FrameCalibratingProgress, PhaseToolOffsetsCalibration::calibrating, txt_title, txt_calibrating_progress>,
+#if HAS_NOZZLE_CLEANER()
+    FrameDefinition<PhaseToolOffsetsCalibration::inspect_nozzle, FrameInspectNozzle, PhaseToolOffsetsCalibration::inspect_nozzle>,
+#endif
     FrameDefinition<PhaseToolOffsetsCalibration::tool_failed, FrameToolFailure, PhaseToolOffsetsCalibration::tool_failed>,
     FrameDefinition<PhaseToolOffsetsCalibration::tool_not_picked, FrameToolFailure, PhaseToolOffsetsCalibration::tool_not_picked>,
     FrameDefinition<PhaseToolOffsetsCalibration::sensor_not_found, FrameQRPrompt, PhaseToolOffsetsCalibration::sensor_not_found, tool_offsets_calibration_phase_error_code_mapper>,

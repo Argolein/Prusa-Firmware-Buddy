@@ -568,6 +568,9 @@ enum class PhaseToolOffsetsCalibration : PhaseUnderlyingType {
     picking_tool,
     pickup_failed, ///< no tool could be picked; the toolchanger has no prompt of its own outside a print
     calibrating,
+    #if HAS_NOZZLE_CLEANER()
+    inspect_nozzle, ///< a wiped tool waits for the user to inspect and clean its nozzle
+    #endif
     tool_failed, ///< a tool could not be cleaned, probed or scanned
     tool_not_picked, ///< the tool to calibrate is not the one in the head
     sensor_not_found, ///< the sensor was not where it should be, or is missing
@@ -934,6 +937,9 @@ inline constexpr EnumArray<PhaseToolOffsetsCalibration, PhaseResponses, CountPha
         { PhaseToolOffsetsCalibration::picking_tool, {} },
         { PhaseToolOffsetsCalibration::pickup_failed, { Response::Retry, Response::Abort } },
         { PhaseToolOffsetsCalibration::calibrating, { Response::Abort } },
+    #if HAS_NOZZLE_CLEANER()
+        { PhaseToolOffsetsCalibration::inspect_nozzle, { Response::Continue, Response::Abort } },
+    #endif
         { PhaseToolOffsetsCalibration::tool_failed, { Response::Retry, Response::Abort } },
         { PhaseToolOffsetsCalibration::tool_not_picked, { Response::Retry, Response::Abort } },
         { PhaseToolOffsetsCalibration::sensor_not_found, { Response::Retry, Response::Abort } },

@@ -183,7 +183,8 @@ float probe_z_at(const xy_pos_t &pos, uint8_t probe_count) {
 /// Park at nozzle cleaner and run the cleaning sequence.
 /// In `Calibration` context with an uncalibrated nozzle cleaner the auto-clean sequence is
 /// skipped; the caller has already prompted the user to clean manually.
-std::expected<void, tool_offset::FailureReason> prepare_tool(PhysicalToolIndex tool, [[maybe_unused]] tool_offset_calibration::Context context) {
+std::expected<void, tool_offset::FailureReason> prepare_tool(PhysicalToolIndex tool, [[maybe_unused]] tool_offset_calibration::Context context,
+    [[maybe_unused]] const tool_offset_calibration::InspectNozzleCallback &inspect_nozzle_cb) {
     // Guard against a silently failed toolchange — do not drive to a parked tool's brush
     const std::optional<PhysicalToolIndex> selected = PhysicalToolIndex::currently_selected_opt();
     if (!selected.has_value() || selected.value() != tool) {
@@ -238,6 +239,10 @@ std::expected<void, tool_offset::FailureReason> prepare_tool(PhysicalToolIndex t
 
         // park out of cleaner area
         mapi::park(mapi::get_parking_position(mapi::ParkPosition::nozzle_cleaner_exit));
+
+        if (inspect_nozzle_cb && !inspect_nozzle_cb(tool)) {
+            return std::unexpected(tool_offset::FailureReason::not_measured);
+        }
     } else {
         // Nozzle was cleaned by the user and Z is not probed here. Heat straight to the
         // XY-probing temperature.
@@ -367,6 +372,7 @@ struct RunParams {
     uint8_t num_tools;
     bool measure_z;
     tool_offset_calibration::Context context;
+    const tool_offset_calibration::InspectNozzleCallback &inspect_nozzle_cb;
 };
 
 struct ProbeResult {
@@ -467,7 +473,7 @@ std::optional<ProbeResult> Pass::probe_at(PhysicalToolIndex tool, uint8_t probe_
 }
 
 std::expected<void, tool_offset::FailureReason> Pass::measure_tool(PhysicalToolIndex tool, uint8_t step) {
-    if (const auto prepared = prepare_tool(tool, params_.context); !prepared) {
+    if (const auto prepared = prepare_tool(tool, params_.context, params_.inspect_nozzle_cb); !prepared) {
         log_error(ToolOffsetCalib, "Tool %u could not be prepared (step %u)", tool.to_raw(), step);
         return std::unexpected(prepared.error());
     }
@@ -675,7 +681,7 @@ xy_pos_t apply_stored_sensor_displacement(tool_offset::ProbingConfig &config) {
 }
 #endif
 
-bool run(uint8_t r_param, uint8_t probe_count, Context context, const ProgressCallback &progress_cb) {
+bool run(uint8_t r_param, uint8_t probe_count, Context context, const ProgressCallback &progress_cb, const InspectNozzleCallback &inspect_nozzle_cb) {
     if (!is_hardware_available()) {
         bsod("Tool offset sensor requested, but not available on this printer");
     }
@@ -781,6 +787,7 @@ bool run(uint8_t r_param, uint8_t probe_count, Context context, const ProgressCa
         .num_tools = num_tools,
         .measure_z = measure_z,
         .context = context,
+        .inspect_nozzle_cb = inspect_nozzle_cb,
     };
 
     // Each pass runs the per-tool measurement loop followed by the sensor-position
