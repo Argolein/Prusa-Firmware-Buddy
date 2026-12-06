@@ -208,25 +208,30 @@ std::expected<void, tool_offset::FailureReason> prepare_tool(PhysicalToolIndex t
             return std::unexpected(tool_offset::FailureReason::cleaning_failed);
         }
 
-        // Purge and clean at cleaning temperature. The wizard also calibrates tools without
-        // filament, which have nothing to purge.
-        if (context == tool_offset_calibration::Context::Print || FilamentType::for_tool(tool.currently_selected_virtual_tool()) != FilamentType::none) {
-            set_temp_and_wait_reached(tool, temps.cleaning);
-            if (!nozzle_cleaner::load_and_execute(nozzle_cleaner::Sequence::purge_clean)) {
-                return std::unexpected(tool_offset::FailureReason::cleaning_failed);
-            }
-        }
-
-        // Cool down to probing temperature with print fan on to speed it up
-        thermalManager.setTargetHotend(temps.z_probing, tool);
         const uint8_t saved_fan_speed = thermalManager.get_print_fan_speed();
-        thermalManager.set_print_fan_speed(255);
         ScopeGuard restore_fan([&] {
             thermalManager.set_print_fan_speed(saved_fan_speed);
         });
 
-        // Deep clean at probing temperature
-        thermalManager.wait_for_hotend(tool, { .no_wait_for_cooling = false });
+        if (context == tool_offset_calibration::Context::Print) {
+            // Purge at cleaning temperature so the nozzle is primed for the print, then cool
+            // down to probing temperature with the print fan on to speed it up.
+            set_temp_and_wait_reached(tool, temps.cleaning);
+            if (!nozzle_cleaner::load_and_execute(nozzle_cleaner::Sequence::purge_clean)) {
+                return std::unexpected(tool_offset::FailureReason::cleaning_failed);
+            }
+            thermalManager.setTargetHotend(temps.z_probing, tool);
+            thermalManager.set_print_fan_speed(255);
+            thermalManager.wait_for_hotend(tool, { .no_wait_for_cooling = false });
+        } else {
+            // The wizard only needs a clean nozzle tip, not a primed one: a fresh purge leaves
+            // residue on the tip that the wipe cannot remove once the fan has cooled it. Wipe
+            // without extruding, hot enough to soften old residue, close to the XY scan
+            // temperature.
+            constexpr int16_t wipe_only_temp = 160;
+            set_temp_and_wait_reached(tool, wipe_only_temp);
+        }
+
         if (!nozzle_cleaner::load_and_execute(nozzle_cleaner::Sequence::deep_clean)) {
             return std::unexpected(tool_offset::FailureReason::cleaning_failed);
         }

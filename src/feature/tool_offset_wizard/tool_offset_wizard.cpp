@@ -154,7 +154,7 @@ namespace {
                 return Result::aborted_before_calib;
             }
 #else
-            // Without a calibrated nozzle cleaner we can't auto-purge/clean. Ask the user to ensure
+            // Without a calibrated nozzle cleaner we can't auto-clean. Ask the user to ensure
             // nozzles are clean before we heat & probe.
             if (!tool_offset_calibration::can_auto_clean(tool_offset_calibration::Context::Calibration)) {
                 fsm_change(PhaseToolOffsetsCalibration::ensure_nozzles_clean);
